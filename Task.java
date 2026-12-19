@@ -1,3 +1,4 @@
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Objects;
@@ -6,26 +7,45 @@ import java.util.Objects;
  * One task in the task manager.
  *
  * <p>A task has a stable numeric id, a title, an optional description,
- * a creation time and a completion flag. The title is validated in the
- * constructor, so a blank task can never enter the list.</p>
+ * a priority, an optional due date, a creation time and a completion
+ * flag. The title is validated in the constructor, so a blank task can
+ * never enter the list.</p>
  */
 public class Task {
 
     private static final DateTimeFormatter DISPLAY_FORMAT =
             DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a");
+    private static final DateTimeFormatter DUE_FORMAT =
+            DateTimeFormatter.ofPattern("dd MMM yyyy");
 
     private final int id;
     private String title;
     private String description;
+    private Priority priority;
+    private LocalDate dueDate;
     private final LocalDateTime createdAt;
     private boolean completed;
     private LocalDateTime completedAt;
 
     public Task(int id, String title, String description) {
-        this(id, title, description, LocalDateTime.now(), false, null);
+        this(id, title, description, Priority.MEDIUM, null,
+                LocalDateTime.now(), false, null);
     }
 
     public Task(int id, String title, String description,
+                Priority priority, LocalDate dueDate) {
+        this(id, title, description, priority, dueDate,
+                LocalDateTime.now(), false, null);
+    }
+
+    public Task(int id, String title, String description,
+                LocalDateTime createdAt, boolean completed, LocalDateTime completedAt) {
+        this(id, title, description, Priority.MEDIUM, null,
+                createdAt, completed, completedAt);
+    }
+
+    public Task(int id, String title, String description,
+                Priority priority, LocalDate dueDate,
                 LocalDateTime createdAt, boolean completed, LocalDateTime completedAt) {
         if (id <= 0) {
             throw new IllegalArgumentException("Task id must be positive.");
@@ -33,6 +53,8 @@ public class Task {
         this.id = id;
         setTitle(title);
         setDescription(description);
+        setPriority(priority);
+        this.dueDate = dueDate;
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt must not be null");
         this.completed = completed;
         this.completedAt = completed ? completedAt : null;
@@ -61,6 +83,23 @@ public class Task {
         this.description = description == null ? "" : description.trim();
     }
 
+    public Priority getPriority() {
+        return priority;
+    }
+
+    public void setPriority(Priority priority) {
+        this.priority = priority == null ? Priority.MEDIUM : priority;
+    }
+
+    /** The due date, or null when the task has no deadline. */
+    public LocalDate getDueDate() {
+        return dueDate;
+    }
+
+    public void setDueDate(LocalDate dueDate) {
+        this.dueDate = dueDate;
+    }
+
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }
@@ -71,6 +110,21 @@ public class Task {
 
     public LocalDateTime getCompletedAt() {
         return completedAt;
+    }
+
+    /** True when the task is still open and its due date has passed. */
+    public boolean isOverdue() {
+        return isOverdueOn(LocalDate.now());
+    }
+
+    /** Overdue check against a given day, which keeps it easy to test. */
+    public boolean isOverdueOn(LocalDate today) {
+        return !completed && dueDate != null && dueDate.isBefore(today);
+    }
+
+    /** True when the task is still open and due today. */
+    public boolean isDueToday() {
+        return !completed && LocalDate.now().equals(dueDate);
     }
 
     /** Marks the task done. Returns false if it was already completed. */
@@ -94,7 +148,10 @@ public class Task {
     }
 
     public String statusLabel() {
-        return completed ? "Done" : "Pending";
+        if (completed) {
+            return "Done";
+        }
+        return isOverdue() ? "Overdue" : "Pending";
     }
 
     @Override
@@ -102,11 +159,20 @@ public class Task {
         StringBuilder sb = new StringBuilder();
         sb.append(completed ? "[x] " : "[ ] ")
           .append('#').append(id).append(' ').append(title)
-          .append("  (").append(statusLabel()).append(')');
+          .append("  (").append(statusLabel())
+          .append(" | ").append(priority.label()).append(" priority)");
         if (!description.isEmpty()) {
             sb.append("\n      ").append(description);
         }
         sb.append("\n      Created: ").append(createdAt.format(DISPLAY_FORMAT));
+        if (dueDate != null) {
+            sb.append(" | Due: ").append(dueDate.format(DUE_FORMAT));
+            if (isOverdue()) {
+                sb.append(" (overdue)");
+            } else if (isDueToday()) {
+                sb.append(" (due today)");
+            }
+        }
         if (completed && completedAt != null) {
             sb.append(" | Completed: ").append(completedAt.format(DISPLAY_FORMAT));
         }
