@@ -7,15 +7,19 @@ import java.util.NoSuchElementException;
 import java.util.Scanner;
 
 /**
- * Console task manager (Week 6 project, Day 2).
+ * Console task manager (Week 6 project, Day 3).
  *
  * <p>Day 1: add a task, list tasks (all / pending / completed),
  * mark a task complete, reopen it, and see a small pending-vs-done
  * summary in the menu header.</p>
  *
  * <p>Day 2 adds a priority (Low / Medium / High) and an optional due
- * date to every task, plus an overdue view. Categories, CSV storage
- * and statistics arrive on later days of the build plan.</p>
+ * date to every task, plus an overdue view.</p>
+ *
+ * <p>Day 3 adds a category to every task, keyword search across the
+ * title / description / category, a by-category view with counts,
+ * and a sorted view (due date, priority or newest first). CSV
+ * storage and statistics arrive on later days of the build plan.</p>
  */
 public class TaskApp {
 
@@ -44,11 +48,14 @@ public class TaskApp {
                     case "5" -> completeTask(scanner);
                     case "6" -> reopenTask(scanner);
                     case "7" -> listOverdue();
-                    case "8" -> {
+                    case "8" -> searchTasks(scanner);
+                    case "9" -> listByCategory(scanner);
+                    case "10" -> listSorted(scanner);
+                    case "11" -> {
                         running = false;
                         System.out.println("Goodbye! Stay on top of your tasks.");
                     }
-                    default -> System.out.println("Please choose an option from 1 to 8.");
+                    default -> System.out.println("Please choose an option from 1 to 11.");
                 }
             }
         }
@@ -69,7 +76,10 @@ public class TaskApp {
         System.out.println("5. Mark a task complete");
         System.out.println("6. Reopen a completed task");
         System.out.println("7. List overdue tasks");
-        System.out.println("8. Exit");
+        System.out.println("8. Search tasks by keyword");
+        System.out.println("9. List tasks by category");
+        System.out.println("10. List tasks sorted (due date / priority / newest)");
+        System.out.println("11. Exit");
         System.out.print("Choose an option: ");
     }
 
@@ -84,6 +94,10 @@ public class TaskApp {
         if (description == null) {
             return;
         }
+        Category category = readCategory(scanner);
+        if (category == null) {
+            return;
+        }
         Priority priority = readPriority(scanner);
         if (priority == null) {
             return;
@@ -95,15 +109,137 @@ public class TaskApp {
             return;
         }
         try {
-            Task task = new Task(nextId, title, description, priority, dueDate);
+            Task task = new Task(nextId, title, description, category, priority, dueDate);
             tasks.add(task);
             nextId++;
-            System.out.println("Added task #" + task.getId() + ": " + task.getTitle());
+            System.out.println("Added task #" + task.getId() + ": " + task.getTitle()
+                    + " [" + task.getCategory().label() + "]");
         } catch (IllegalArgumentException e) {
             System.out.println("Could not add task: " + e.getMessage());
         }
     }
 
+
+    /** Asks for a category; blank means General, null means input ended. */
+    private Category readCategory(Scanner scanner) {
+        while (true) {
+            System.out.print("Category - " + Category.menuText()
+                    + " (press Enter for General): ");
+            String input = readLine(scanner);
+            if (input == null) {
+                return null;
+            }
+            if (input.isBlank()) {
+                return Category.GENERAL;
+            }
+            Category category = Category.fromInput(input);
+            if (category != null) {
+                return category;
+            }
+            System.out.println("Please enter a number from 1 to "
+                    + Category.values().length + ", or a category name.");
+        }
+    }
+
+    /** Keyword search across title, description and category name. */
+    private void searchTasks(Scanner scanner) {
+        if (tasks.isEmpty()) {
+            System.out.println("No tasks yet. Add one with option 1.");
+            return;
+        }
+        System.out.print("Search keyword: ");
+        String keyword = readLine(scanner);
+        if (keyword == null) {
+            return;
+        }
+        if (keyword.isBlank()) {
+            System.out.println("Please type a keyword to search for.");
+            return;
+        }
+        List<Task> matches = new ArrayList<>();
+        for (Task task : tasks) {
+            if (task.matchesKeyword(keyword)) {
+                matches.add(task);
+            }
+        }
+        printTasks("Search results for \"" + keyword.trim() + "\"", matches,
+                "No task matches that keyword.");
+    }
+
+    /** Shows the count per category, then lists the chosen one. */
+    private void listByCategory(Scanner scanner) {
+        if (tasks.isEmpty()) {
+            System.out.println("No tasks yet. Add one with option 1.");
+            return;
+        }
+        System.out.println();
+        System.out.println("Tasks by category:");
+        for (Category category : Category.values()) {
+            long count = tasks.stream()
+                    .filter(t -> t.getCategory() == category).count();
+            System.out.println("  " + category.label() + ": " + count);
+        }
+        Category chosen = readCategory(scanner);
+        if (chosen == null) {
+            return;
+        }
+        List<Task> shown = new ArrayList<>();
+        for (Task task : tasks) {
+            if (task.getCategory() == chosen) {
+                shown.add(task);
+            }
+        }
+        printTasks(chosen.label() + " tasks", shown,
+                "No tasks in this category yet.");
+    }
+
+    /** Lists every task in the order the user picks. */
+    private void listSorted(Scanner scanner) {
+        if (tasks.isEmpty()) {
+            System.out.println("No tasks yet. Add one with option 1.");
+            return;
+        }
+        TaskSort sort = readSort(scanner);
+        if (sort == null) {
+            return;
+        }
+        List<Task> sorted = new ArrayList<>(tasks);
+        sorted.sort(sort.comparator());
+        printTasks("All tasks - " + sort.label(), sorted, "No tasks yet.");
+    }
+
+    /** Asks for a sort order; blank means due date, null means input ended. */
+    private TaskSort readSort(Scanner scanner) {
+        while (true) {
+            System.out.print("Sort by - 1 Due date, 2 Priority, 3 Newest "
+                    + "(press Enter for Due date): ");
+            String input = readLine(scanner);
+            if (input == null) {
+                return null;
+            }
+            if (input.isBlank()) {
+                return TaskSort.DUE_DATE;
+            }
+            TaskSort sort = TaskSort.fromInput(input);
+            if (sort != null) {
+                return sort;
+            }
+            System.out.println("Please enter 1, 2, 3, due, priority or newest.");
+        }
+    }
+
+    /** Prints a headed list, or the empty message when there is none. */
+    private void printTasks(String heading, List<Task> shown, String emptyMessage) {
+        System.out.println();
+        System.out.println("-- " + heading + " (" + shown.size() + ") --");
+        if (shown.isEmpty()) {
+            System.out.println(emptyMessage);
+            return;
+        }
+        for (Task task : shown) {
+            System.out.println(task);
+        }
+    }
 
     /** Asks for a priority; blank means Medium, null means input ended. */
     private Priority readPriority(Scanner scanner) {
