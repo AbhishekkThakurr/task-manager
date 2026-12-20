@@ -7,9 +7,9 @@ import java.util.Objects;
  * One task in the task manager.
  *
  * <p>A task has a stable numeric id, a title, an optional description,
- * a priority, an optional due date, a creation time and a completion
- * flag. The title is validated in the constructor, so a blank task can
- * never enter the list.</p>
+ * a category, a priority, an optional due date, a creation time and a
+ * completion flag. The title is validated in the constructor, so a
+ * blank task can never enter the list.</p>
  */
 public class Task {
 
@@ -21,6 +21,7 @@ public class Task {
     private final int id;
     private String title;
     private String description;
+    private Category category;
     private Priority priority;
     private LocalDate dueDate;
     private final LocalDateTime createdAt;
@@ -28,24 +29,37 @@ public class Task {
     private LocalDateTime completedAt;
 
     public Task(int id, String title, String description) {
-        this(id, title, description, Priority.MEDIUM, null,
+        this(id, title, description, Category.GENERAL, Priority.MEDIUM, null,
                 LocalDateTime.now(), false, null);
     }
 
     public Task(int id, String title, String description,
                 Priority priority, LocalDate dueDate) {
-        this(id, title, description, priority, dueDate,
+        this(id, title, description, Category.GENERAL, priority, dueDate,
+                LocalDateTime.now(), false, null);
+    }
+
+    public Task(int id, String title, String description,
+                Category category, Priority priority, LocalDate dueDate) {
+        this(id, title, description, category, priority, dueDate,
                 LocalDateTime.now(), false, null);
     }
 
     public Task(int id, String title, String description,
                 LocalDateTime createdAt, boolean completed, LocalDateTime completedAt) {
-        this(id, title, description, Priority.MEDIUM, null,
+        this(id, title, description, Category.GENERAL, Priority.MEDIUM, null,
                 createdAt, completed, completedAt);
     }
 
     public Task(int id, String title, String description,
                 Priority priority, LocalDate dueDate,
+                LocalDateTime createdAt, boolean completed, LocalDateTime completedAt) {
+        this(id, title, description, Category.GENERAL, priority, dueDate,
+                createdAt, completed, completedAt);
+    }
+
+    public Task(int id, String title, String description,
+                Category category, Priority priority, LocalDate dueDate,
                 LocalDateTime createdAt, boolean completed, LocalDateTime completedAt) {
         if (id <= 0) {
             throw new IllegalArgumentException("Task id must be positive.");
@@ -53,6 +67,7 @@ public class Task {
         this.id = id;
         setTitle(title);
         setDescription(description);
+        setCategory(category);
         setPriority(priority);
         this.dueDate = dueDate;
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt must not be null");
@@ -81,6 +96,14 @@ public class Task {
 
     public void setDescription(String description) {
         this.description = description == null ? "" : description.trim();
+    }
+
+    public Category getCategory() {
+        return category;
+    }
+
+    public void setCategory(Category category) {
+        this.category = category == null ? Category.GENERAL : category;
     }
 
     public Priority getPriority() {
@@ -147,6 +170,21 @@ public class Task {
         return true;
     }
 
+    /**
+     * True when the keyword appears (any case) in the title, the
+     * description or the category name. A blank keyword matches
+     * nothing, so an empty search never dumps the whole list.
+     */
+    public boolean matchesKeyword(String keyword) {
+        if (keyword == null || keyword.isBlank()) {
+            return false;
+        }
+        String needle = keyword.trim().toLowerCase();
+        return title.toLowerCase().contains(needle)
+                || description.toLowerCase().contains(needle)
+                || category.label().toLowerCase().contains(needle);
+    }
+
     public String statusLabel() {
         if (completed) {
             return "Done";
@@ -160,6 +198,7 @@ public class Task {
         sb.append(completed ? "[x] " : "[ ] ")
           .append('#').append(id).append(' ').append(title)
           .append("  (").append(statusLabel())
+          .append(" | ").append(category.label())
           .append(" | ").append(priority.label()).append(" priority)");
         if (!description.isEmpty()) {
             sb.append("\n      ").append(description);
