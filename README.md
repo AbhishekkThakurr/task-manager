@@ -2,7 +2,7 @@
 
 A console-based Java app for keeping a daily to-do list — add tasks, see what is pending and what is done, and mark tasks complete as you finish them.
 
-**Status: Week 6 project, in progress (Day 3 of 7 done).**
+**Status: Week 6 project, in progress (Day 4 of 7 done).**
 
 ## Features (so far)
 - Add a task with a title and an optional description; every task gets a stable numeric id and a creation timestamp
@@ -16,6 +16,8 @@ A console-based Java app for keeping a daily to-do list — add tasks, see what 
 - Search by keyword (menu option 8): case-insensitive match across the title, description and category name
 - By-category view (menu option 9): shows the count in every category first, then lists the one you pick
 - Sorted view (menu option 10): by due date (earliest first, no due date last), by priority (High first) or newest first, with tie-breakers so the order is stable
+- Tasks persist in `tasks.csv`: loaded automatically on startup and saved automatically after every add / complete / reopen, with manual save (option 11) and reload (option 12) in the menu
+- CSV fields containing commas or quotes are quoted with doubled inner quotes, so titles like `Read "Clean Code", chapter 1` round-trip unchanged; a malformed line is skipped with a warning instead of crashing the load
 - Blank titles are rejected in the `Task` constructor, so an empty task can never enter the list
 - If input ends at the menu, the app exits cleanly instead of crashing
 
@@ -25,17 +27,17 @@ A console-based Java app for keeping a daily to-do list — add tasks, see what 
 | 1 | Project setup, Task model, add / list tasks, mark complete and reopen ✅ |
 | 2 | Priorities (Low / Medium / High) and due dates, with an overdue view ✅ |
 | 3 | Categories, search by keyword, and sorting (due date / priority / newest) ✅ |
-| 4 | Save and load tasks from a CSV file |
+| 4 | Save and load tasks from a CSV file ✅ |
 | 5 | Edit and delete tasks, stronger input validation, cleaner menu |
 | 6 | Productivity summary: completion rate, tasks done today / this week, upcoming deadlines |
 | 7 | Final polish, sample task list, complete README |
 
 ## Concepts used
-Classes and objects, enums (`Priority` with a label and a sorting weight, `Category`, and `TaskSort` — each parsed from `1`/`low`-style input), `ArrayList`, switch expressions, `Scanner` input with end-of-input handling, `LocalDate` / `LocalDateTime` with `DateTimeFormatter` for display, `Comparator` chains with `nullsLast` and tie-breakers for the overdue and sorted views, case-insensitive keyword matching on the `Task` itself, streams for the pending/done/overdue and per-category counts, and validation (positive id, non-blank title) inside the `Task` constructor so invalid tasks cannot be created.
+Classes and objects, enums (`Priority` with a label and a sorting weight, `Category`, and `TaskSort` — each parsed from `1`/`low`-style input), `ArrayList`, switch expressions, `Scanner` input with end-of-input handling, `LocalDate` / `LocalDateTime` with `DateTimeFormatter` for display, `Comparator` chains with `nullsLast` and tie-breakers for the overdue and sorted views, case-insensitive keyword matching on the `Task` itself, streams for the pending/done/overdue and per-category counts, file I/O with `Files`/`Path` and a hand-written CSV reader/writer (quoted fields, doubled quotes, malformed-line skipping, a `record` for the load result), and validation (positive id, non-blank title) inside the `Task` constructor so invalid tasks cannot be created.
 
 ## How to run
 ```bash
-javac Task.java Priority.java Category.java TaskSort.java TaskApp.java
+javac Task.java Priority.java Category.java TaskSort.java TaskCsv.java TaskApp.java
 java TaskApp
 ```
 
@@ -54,7 +56,9 @@ Tasks: 0 total | 0 pending | 0 done | 0 overdue
 8. Search tasks by keyword
 9. List tasks by category
 10. List tasks sorted (due date / priority / newest)
-11. Exit
+11. Save tasks to tasks.csv
+12. Load tasks from tasks.csv
+13. Exit
 Choose an option: 1
 Task title: Revise Cyber Security notes
 Description (press Enter to skip): Sessions 1-45, focus on cryptography
