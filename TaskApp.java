@@ -1,3 +1,5 @@
+import java.io.IOException;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -7,7 +9,7 @@ import java.util.NoSuchElementException;
 import java.util.Scanner;
 
 /**
- * Console task manager (Week 6 project, Day 3).
+ * Console task manager (Week 6 project, Day 4).
  *
  * <p>Day 1: add a task, list tasks (all / pending / completed),
  * mark a task complete, reopen it, and see a small pending-vs-done
@@ -18,10 +20,16 @@ import java.util.Scanner;
  *
  * <p>Day 3 adds a category to every task, keyword search across the
  * title / description / category, a by-category view with counts,
- * and a sorted view (due date, priority or newest first). CSV
- * storage and statistics arrive on later days of the build plan.</p>
+ * and a sorted view (due date, priority or newest first).</p>
+ *
+ * <p>Day 4 adds CSV storage: tasks load from {@code tasks.csv} on
+ * startup, save automatically after every change, and can also be
+ * saved or reloaded by hand from the menu. Statistics arrive on a
+ * later day of the build plan.</p>
  */
 public class TaskApp {
+
+    private static final Path DATA_FILE = Path.of("tasks.csv");
 
     private final List<Task> tasks = new ArrayList<>();
     private int nextId = 1;
@@ -32,6 +40,7 @@ public class TaskApp {
 
     private void run() {
         System.out.println("===== Task Manager =====");
+        loadTasks(false);
         try (Scanner scanner = new Scanner(System.in)) {
             boolean running = true;
             while (running) {
@@ -51,11 +60,13 @@ public class TaskApp {
                     case "8" -> searchTasks(scanner);
                     case "9" -> listByCategory(scanner);
                     case "10" -> listSorted(scanner);
-                    case "11" -> {
+                    case "11" -> saveTasks(true);
+                    case "12" -> loadTasks(true);
+                    case "13" -> {
                         running = false;
                         System.out.println("Goodbye! Stay on top of your tasks.");
                     }
-                    default -> System.out.println("Please choose an option from 1 to 11.");
+                    default -> System.out.println("Please choose an option from 1 to 13.");
                 }
             }
         }
@@ -79,7 +90,9 @@ public class TaskApp {
         System.out.println("8. Search tasks by keyword");
         System.out.println("9. List tasks by category");
         System.out.println("10. List tasks sorted (due date / priority / newest)");
-        System.out.println("11. Exit");
+        System.out.println("11. Save tasks to tasks.csv");
+        System.out.println("12. Load tasks from tasks.csv");
+        System.out.println("13. Exit");
         System.out.print("Choose an option: ");
     }
 
@@ -114,6 +127,7 @@ public class TaskApp {
             nextId++;
             System.out.println("Added task #" + task.getId() + ": " + task.getTitle()
                     + " [" + task.getCategory().label() + "]");
+            saveTasks(false);
         } catch (IllegalArgumentException e) {
             System.out.println("Could not add task: " + e.getMessage());
         }
@@ -337,6 +351,7 @@ public class TaskApp {
         }
         if (task.markCompleted()) {
             System.out.println("Done: #" + task.getId() + " " + task.getTitle());
+            saveTasks(false);
         } else {
             System.out.println("Task #" + task.getId() + " is already completed.");
         }
@@ -349,6 +364,7 @@ public class TaskApp {
         }
         if (task.reopen()) {
             System.out.println("Reopened: #" + task.getId() + " " + task.getTitle());
+            saveTasks(false);
         } else {
             System.out.println("Task #" + task.getId() + " is not completed yet.");
         }
@@ -379,6 +395,47 @@ public class TaskApp {
         }
         System.out.println("No task with id #" + id + ".");
         return null;
+    }
+
+    /**
+     * Saves every task to tasks.csv. Automatic saves stay quiet on
+     * success; a failed save always says so, so work is never lost
+     * silently.
+     */
+    private void saveTasks(boolean announce) {
+        try {
+            TaskCsv.save(DATA_FILE, tasks);
+            if (announce) {
+                System.out.println("Saved " + tasks.size() + " task(s) to "
+                        + DATA_FILE + ".");
+            }
+        } catch (IOException e) {
+            System.out.println("Could not save tasks: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Replaces the in-memory list with the tasks in tasks.csv and
+     * moves nextId past the highest loaded id, so new tasks never
+     * reuse an old id.
+     */
+    private void loadTasks(boolean announce) {
+        try {
+            TaskCsv.LoadResult result = TaskCsv.load(DATA_FILE);
+            tasks.clear();
+            tasks.addAll(result.tasks());
+            nextId = tasks.stream().mapToInt(Task::getId).max().orElse(0) + 1;
+            if (announce || !tasks.isEmpty()) {
+                System.out.println("Loaded " + tasks.size() + " task(s) from "
+                        + DATA_FILE + ".");
+            }
+            if (result.skippedLines() > 0) {
+                System.out.println("Skipped " + result.skippedLines()
+                        + " malformed line(s) in " + DATA_FILE + ".");
+            }
+        } catch (IOException e) {
+            System.out.println("Could not load tasks: " + e.getMessage());
+        }
     }
 
     /** Returns the next line, or null when the input has ended. */
