@@ -84,10 +84,7 @@ public class Task {
     }
 
     public void setTitle(String title) {
-        if (title == null || title.isBlank()) {
-            throw new IllegalArgumentException("Task title must not be blank.");
-        }
-        this.title = title.trim();
+        this.title = InputValidator.requireTitle(title);
     }
 
     public String getDescription() {
@@ -95,7 +92,25 @@ public class Task {
     }
 
     public void setDescription(String description) {
-        this.description = description == null ? "" : description.trim();
+        this.description = InputValidator.requireDescription(description);
+    }
+
+    /**
+     * Replaces the editable fields in one step (Day 5 edit flow).
+     * Every new value is validated before anything changes, so a
+     * rejected edit leaves the task exactly as it was instead of
+     * half-updated. The id, creation time and completion state are
+     * not editable and stay untouched.
+     */
+    public void update(String title, String description, Category category,
+                       Priority priority, LocalDate dueDate) {
+        String checkedTitle = InputValidator.requireTitle(title);
+        String checkedDescription = InputValidator.requireDescription(description);
+        this.title = checkedTitle;
+        this.description = checkedDescription;
+        setCategory(category);
+        setPriority(priority);
+        this.dueDate = dueDate;
     }
 
     public Category getCategory() {
