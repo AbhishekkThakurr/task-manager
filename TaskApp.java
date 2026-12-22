@@ -1,7 +1,6 @@
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -9,7 +8,7 @@ import java.util.NoSuchElementException;
 import java.util.Scanner;
 
 /**
- * Console task manager (Week 6 project, Day 4).
+ * Console task manager (Week 6 project, Day 5).
  *
  * <p>Day 1: add a task, list tasks (all / pending / completed),
  * mark a task complete, reopen it, and see a small pending-vs-done
@@ -24,8 +23,14 @@ import java.util.Scanner;
  *
  * <p>Day 4 adds CSV storage: tasks load from {@code tasks.csv} on
  * startup, save automatically after every change, and can also be
- * saved or reloaded by hand from the menu. Statistics arrive on a
- * later day of the build plan.</p>
+ * saved or reloaded by hand from the menu.</p>
+ *
+ * <p>Day 5 adds editing and deleting tasks (delete asks for an
+ * explicit yes first), stronger input validation through
+ * {@link InputValidator} — blank or over-long titles are re-asked
+ * at the prompt instead of failing after every field — and a menu
+ * grouped into Manage / View / File. Statistics arrive on a later
+ * day of the build plan.</p>
  */
 public class TaskApp {
 
@@ -62,11 +67,13 @@ public class TaskApp {
                     case "10" -> listSorted(scanner);
                     case "11" -> saveTasks(true);
                     case "12" -> loadTasks(true);
-                    case "13" -> {
+                    case "13" -> editTask(scanner);
+                    case "14" -> deleteTask(scanner);
+                    case "15" -> {
                         running = false;
                         System.out.println("Goodbye! Stay on top of your tasks.");
                     }
-                    default -> System.out.println("Please choose an option from 1 to 13.");
+                    default -> System.out.println("Please choose an option from 1 to 15.");
                 }
             }
         }
@@ -80,30 +87,33 @@ public class TaskApp {
         System.out.println("Tasks: " + tasks.size() + " total | "
                 + pending + " pending | " + done + " done | "
                 + overdue + " overdue");
+        System.out.println("-- Manage --");
         System.out.println("1. Add a task");
+        System.out.println("5. Mark a task complete");
+        System.out.println("6. Reopen a completed task");
+        System.out.println("13. Edit a task");
+        System.out.println("14. Delete a task");
+        System.out.println("-- View --");
         System.out.println("2. List all tasks");
         System.out.println("3. List pending tasks");
         System.out.println("4. List completed tasks");
-        System.out.println("5. Mark a task complete");
-        System.out.println("6. Reopen a completed task");
         System.out.println("7. List overdue tasks");
         System.out.println("8. Search tasks by keyword");
         System.out.println("9. List tasks by category");
         System.out.println("10. List tasks sorted (due date / priority / newest)");
+        System.out.println("-- File --");
         System.out.println("11. Save tasks to tasks.csv");
         System.out.println("12. Load tasks from tasks.csv");
-        System.out.println("13. Exit");
+        System.out.println("15. Exit");
         System.out.print("Choose an option: ");
     }
 
     private void addTask(Scanner scanner) {
-        System.out.print("Task title: ");
-        String title = readLine(scanner);
+        String title = readTitle(scanner, null);
         if (title == null) {
             return;
         }
-        System.out.print("Description (press Enter to skip): ");
-        String description = readLine(scanner);
+        String description = readDescription(scanner, null);
         if (description == null) {
             return;
         }
@@ -286,12 +296,12 @@ public class TaskApp {
             if (input.isBlank()) {
                 return null;
             }
-            try {
-                return LocalDate.parse(input.trim());
-            } catch (DateTimeParseException e) {
-                System.out.println("That is not a valid date. "
-                        + "Use yyyy-MM-dd, for example 2026-12-30.");
+            LocalDate parsed = InputValidator.parseDueDate(input);
+            if (parsed != null) {
+                return parsed;
             }
+            System.out.println("That is not a valid date. "
+                    + "Use yyyy-MM-dd, for example 2026-12-30.");
         }
     }
 
@@ -376,16 +386,16 @@ public class TaskApp {
             return null;
         }
         listTasks(null);
-        System.out.print("Enter the task id to " + action + ": ");
+        System.out.print("Enter the task id to " + action
+                + " (press Enter to cancel): ");
         String input = readLine(scanner);
-        if (input == null) {
+        if (input == null || input.isBlank()) {
             return null;
         }
-        int id;
-        try {
-            id = Integer.parseInt(input.trim());
-        } catch (NumberFormatException e) {
-            System.out.println("That is not a valid task id.");
+        int id = InputValidator.parseTaskId(input);
+        if (id < 0) {
+            System.out.println("That is not a valid task id. "
+                    + "Enter the positive number shown before the title.");
             return null;
         }
         for (Task task : tasks) {
@@ -395,6 +405,196 @@ public class TaskApp {
         }
         System.out.println("No task with id #" + id + ".");
         return null;
+    }
+
+    /**
+     * Asks for a title until it passes validation. When
+     * {@code current} is given (edit flow), pressing Enter keeps it.
+     * Returns null only when input ends.
+     */
+    private String readTitle(Scanner scanner, String current) {
+        while (true) {
+            System.out.print(current == null ? "Task title: "
+                    : "New title (press Enter to keep \"" + current + "\"): ");
+            String input = readLine(scanner);
+            if (input == null) {
+                return null;
+            }
+            if (current != null && input.isBlank()) {
+                return current;
+            }
+            String error = InputValidator.titleError(input);
+            if (error == null) {
+                return input.trim();
+            }
+            System.out.println(error + " Please try again.");
+        }
+    }
+
+    /**
+     * Asks for a description until it fits the limit. In the edit
+     * flow Enter keeps the current text and "-" clears it.
+     */
+    private String readDescription(Scanner scanner, String current) {
+        while (true) {
+            System.out.print(current == null
+                    ? "Description (press Enter to skip): "
+                    : "New description (press Enter to keep, - to clear): ");
+            String input = readLine(scanner);
+            if (input == null) {
+                return null;
+            }
+            if (current != null && input.isBlank()) {
+                return current;
+            }
+            if (current != null && input.trim().equals("-")) {
+                return "";
+            }
+            String error = InputValidator.descriptionError(input);
+            if (error == null) {
+                return input.trim();
+            }
+            System.out.println(error + " Please try again.");
+        }
+    }
+
+    /**
+     * Edits one task field by field. Enter keeps the current value
+     * at every prompt, "none" clears the due date, and nothing is
+     * changed until every answer is in — {@code Task.update}
+     * validates the whole set before applying it.
+     */
+    private void editTask(Scanner scanner) {
+        Task task = pickTask(scanner, "edit");
+        if (task == null) {
+            return;
+        }
+        System.out.println("Editing #" + task.getId() + ": " + task.getTitle());
+        String title = readTitle(scanner, task.getTitle());
+        if (title == null) {
+            return;
+        }
+        String description = readDescription(scanner, task.getDescription());
+        if (description == null) {
+            return;
+        }
+        Category category = readCategoryKeeping(scanner, task.getCategory());
+        if (category == null) {
+            return;
+        }
+        Priority priority = readPriorityKeeping(scanner, task.getPriority());
+        if (priority == null) {
+            return;
+        }
+        LocalDate dueDate;
+        try {
+            dueDate = readDueDateKeeping(scanner, task.getDueDate());
+        } catch (EndOfInput e) {
+            return;
+        }
+        try {
+            task.update(title, description, category, priority, dueDate);
+            System.out.println("Updated task #" + task.getId() + ": "
+                    + task.getTitle() + " [" + task.getCategory().label() + "]");
+            saveTasks(false);
+        } catch (IllegalArgumentException e) {
+            System.out.println("Could not edit task: " + e.getMessage());
+        }
+    }
+
+    /** Category prompt for editing: Enter keeps the current one. */
+    private Category readCategoryKeeping(Scanner scanner, Category current) {
+        while (true) {
+            System.out.print("Category - " + Category.menuText()
+                    + " (press Enter to keep " + current.label() + "): ");
+            String input = readLine(scanner);
+            if (input == null) {
+                return null;
+            }
+            if (input.isBlank()) {
+                return current;
+            }
+            Category category = Category.fromInput(input);
+            if (category != null) {
+                return category;
+            }
+            System.out.println("Please enter a number from 1 to "
+                    + Category.values().length + ", or a category name.");
+        }
+    }
+
+    /** Priority prompt for editing: Enter keeps the current one. */
+    private Priority readPriorityKeeping(Scanner scanner, Priority current) {
+        while (true) {
+            System.out.print("Priority - 1 Low, 2 Medium, 3 High "
+                    + "(press Enter to keep " + current.label() + "): ");
+            String input = readLine(scanner);
+            if (input == null) {
+                return null;
+            }
+            if (input.isBlank()) {
+                return current;
+            }
+            Priority priority = Priority.fromInput(input);
+            if (priority != null) {
+                return priority;
+            }
+            System.out.println("Please enter 1, 2, 3, low, medium or high.");
+        }
+    }
+
+    /**
+     * Due-date prompt for editing: Enter keeps the current date,
+     * "none" (or "-") clears it, otherwise yyyy-MM-dd sets a new one.
+     */
+    private LocalDate readDueDateKeeping(Scanner scanner, LocalDate current) {
+        while (true) {
+            System.out.print("Due date yyyy-MM-dd (press Enter to keep "
+                    + (current == null ? "none" : current)
+                    + ", type none to clear): ");
+            String input = readLine(scanner);
+            if (input == null) {
+                throw new EndOfInput();
+            }
+            if (input.isBlank()) {
+                return current;
+            }
+            String answer = input.trim().toLowerCase();
+            if (answer.equals("none") || answer.equals("-")) {
+                return null;
+            }
+            LocalDate parsed = InputValidator.parseDueDate(input);
+            if (parsed != null) {
+                return parsed;
+            }
+            System.out.println("That is not a valid date. "
+                    + "Use yyyy-MM-dd, for example 2026-12-30.");
+        }
+    }
+
+    /**
+     * Deletes one task after an explicit yes. Pressing Enter (or
+     * anything that is not y/yes) cancels, and the deleted id is
+     * never reused because nextId only ever moves forward.
+     */
+    private void deleteTask(Scanner scanner) {
+        Task task = pickTask(scanner, "delete");
+        if (task == null) {
+            return;
+        }
+        System.out.println(task);
+        System.out.print("Delete task #" + task.getId() + " \""
+                + task.getTitle() + "\"? Type yes to confirm: ");
+        String answer = readLine(scanner);
+        if (!InputValidator.isYes(answer)) {
+            System.out.println("Delete cancelled. Task #" + task.getId()
+                    + " was kept.");
+            return;
+        }
+        tasks.remove(task);
+        System.out.println("Deleted task #" + task.getId() + ": "
+                + task.getTitle());
+        saveTasks(false);
     }
 
     /**
