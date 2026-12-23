@@ -2,7 +2,7 @@
 
 A console-based Java app for keeping a daily to-do list — add tasks, see what is pending and what is done, and mark tasks complete as you finish them.
 
-**Status: Week 6 project, in progress (Day 5 of 7 done).**
+**Status: Week 6 project, in progress (Day 6 of 7 done).**
 
 ## Features (so far)
 - Add a task with a title and an optional description; every task gets a stable numeric id and a creation timestamp
@@ -24,6 +24,7 @@ A console-based Java app for keeping a daily to-do list — add tasks, see what 
 - Delete a task (menu option 14): shows the task and deletes only on an explicit `yes` — pressing Enter cancels; a deleted id is never reused
 - Stronger validation through `InputValidator`, shared by the prompts and the `Task` model: titles up to 120 characters and descriptions up to 500, blank or over-long input is re-asked at the prompt with the exact reason, task ids must be positive whole numbers (Enter cancels the pick), and due dates must be real calendar dates
 - The menu is grouped into Manage / View / File, with the original option numbers kept so nothing already learned changes
+- Productivity summary (menu option 16, exit stays on 15): completion rate with a ten-block progress bar, tasks done today and this week (Monday to Sunday), due-today and overdue counts, pending tasks by priority, done/total per category, and upcoming deadlines due in the next 7 days (earliest first, higher priority first on a shared date); an empty list gets a friendly message instead of zeroes
 
 ## Build plan for the week
 | Day | Work |
@@ -33,15 +34,15 @@ A console-based Java app for keeping a daily to-do list — add tasks, see what 
 | 3 | Categories, search by keyword, and sorting (due date / priority / newest) ✅ |
 | 4 | Save and load tasks from a CSV file ✅ |
 | 5 | Edit and delete tasks, stronger input validation, cleaner menu ✅ |
-| 6 | Productivity summary: completion rate, tasks done today / this week, upcoming deadlines |
+| 6 | Productivity summary: completion rate, tasks done today / this week, upcoming deadlines ✅ |
 | 7 | Final polish, sample task list, complete README |
 
 ## Concepts used
-Classes and objects, enums (`Priority` with a label and a sorting weight, `Category`, and `TaskSort` — each parsed from `1`/`low`-style input), `ArrayList`, switch expressions, `Scanner` input with end-of-input handling, `LocalDate` / `LocalDateTime` with `DateTimeFormatter` for display, `Comparator` chains with `nullsLast` and tie-breakers for the overdue and sorted views, case-insensitive keyword matching on the `Task` itself, streams for the pending/done/overdue and per-category counts, file I/O with `Files`/`Path` and a hand-written CSV reader/writer (quoted fields, doubled quotes, malformed-line skipping, a `record` for the load result), validation shared between the prompts and the model through `InputValidator` (positive id, non-blank title, title/description length limits, strict date and yes/no parsing), and an atomic `Task.update` that validates every edited field before applying any of them.
+Classes and objects, enums (`Priority` with a label and a sorting weight, `Category`, and `TaskSort` — each parsed from `1`/`low`-style input), `ArrayList`, switch expressions, `Scanner` input with end-of-input handling, `LocalDate` / `LocalDateTime` with `DateTimeFormatter` for display, `Comparator` chains with `nullsLast` and tie-breakers for the overdue and sorted views, case-insensitive keyword matching on the `Task` itself, streams for the pending/done/overdue and per-category counts, file I/O with `Files`/`Path` and a hand-written CSV reader/writer (quoted fields, doubled quotes, malformed-line skipping, a `record` for the load result), validation shared between the prompts and the model through `InputValidator` (positive id, non-blank title, title/description length limits, strict date and yes/no parsing), an atomic `Task.update` that validates every edited field before applying any of them, and `TaskStats` — pure calculations over the task list and a given date (completion rate, done today / this Monday-to-Sunday week, upcoming deadlines in the next 7 days) returning a `record` summary, so the numbers can be checked without running the menu.
 
 ## How to run
 ```bash
-javac InputValidator.java Task.java Priority.java Category.java TaskSort.java TaskCsv.java TaskApp.java
+javac InputValidator.java Task.java Priority.java Category.java TaskSort.java TaskCsv.java TaskStats.java TaskApp.java
 java TaskApp
 ```
 
@@ -64,6 +65,7 @@ Tasks: 0 total | 0 pending | 0 done | 0 overdue
 8. Search tasks by keyword
 9. List tasks by category
 10. List tasks sorted (due date / priority / newest)
+16. Productivity summary
 -- File --
 11. Save tasks to tasks.csv
 12. Load tasks from tasks.csv
