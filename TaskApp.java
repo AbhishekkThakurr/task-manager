@@ -8,7 +8,7 @@ import java.util.NoSuchElementException;
 import java.util.Scanner;
 
 /**
- * Console task manager (Week 6 project, Day 5).
+ * Console task manager (Week 6 project, Day 6).
  *
  * <p>Day 1: add a task, list tasks (all / pending / completed),
  * mark a task complete, reopen it, and see a small pending-vs-done
@@ -29,8 +29,15 @@ import java.util.Scanner;
  * explicit yes first), stronger input validation through
  * {@link InputValidator} — blank or over-long titles are re-asked
  * at the prompt instead of failing after every field — and a menu
- * grouped into Manage / View / File. Statistics arrive on a later
- * day of the build plan.</p>
+ * grouped into Manage / View / File.</p>
+ *
+ * <p>Day 6 adds a productivity summary (option 16): completion
+ * rate with a progress bar, tasks finished today and this week
+ * (Monday to Sunday), a per-category breakdown, pending counts by
+ * priority, and the deadlines coming up in the next seven days.
+ * The numbers are computed in {@link TaskStats}; this class only
+ * prints them. Exit stays on option 15, so no number already
+ * learned changes.</p>
  */
 public class TaskApp {
 
@@ -69,11 +76,12 @@ public class TaskApp {
                     case "12" -> loadTasks(true);
                     case "13" -> editTask(scanner);
                     case "14" -> deleteTask(scanner);
+                    case "16" -> showSummary();
                     case "15" -> {
                         running = false;
                         System.out.println("Goodbye! Stay on top of your tasks.");
                     }
-                    default -> System.out.println("Please choose an option from 1 to 15.");
+                    default -> System.out.println("Please choose an option from 1 to 16.");
                 }
             }
         }
@@ -101,6 +109,7 @@ public class TaskApp {
         System.out.println("8. Search tasks by keyword");
         System.out.println("9. List tasks by category");
         System.out.println("10. List tasks sorted (due date / priority / newest)");
+        System.out.println("16. Productivity summary");
         System.out.println("-- File --");
         System.out.println("11. Save tasks to tasks.csv");
         System.out.println("12. Load tasks from tasks.csv");
@@ -595,6 +604,58 @@ public class TaskApp {
         System.out.println("Deleted task #" + task.getId() + ": "
                 + task.getTitle());
         saveTasks(false);
+    }
+
+    /**
+     * Productivity summary (Day 6): completion rate, work finished
+     * today and this week, where the pending tasks sit, and the
+     * deadlines due in the next seven days.
+     */
+    private void showSummary() {
+        LocalDate today = LocalDate.now();
+        TaskStats.Summary summary = TaskStats.summarize(tasks, today);
+        System.out.println();
+        System.out.println("-- Productivity summary --");
+        if (summary.total() == 0) {
+            System.out.println("No tasks yet. Add one with option 1, "
+                    + "then check back here.");
+            return;
+        }
+        System.out.printf("Completion: %s %.1f%% (%d of %d done, %d pending)%n",
+                TaskStats.progressBar(summary.completionRatePercent()),
+                summary.completionRatePercent(),
+                summary.done(), summary.total(), summary.pending());
+        System.out.println("Done today: " + summary.doneToday()
+                + " | Done this week (" + summary.weekStart()
+                + " to " + summary.weekEnd() + "): "
+                + summary.doneThisWeek());
+        System.out.println("Due today: " + summary.dueToday()
+                + " | Overdue: " + summary.overdue());
+        System.out.println("Pending by priority: High "
+                + TaskStats.pendingWithPriority(tasks, Priority.HIGH)
+                + ", Medium "
+                + TaskStats.pendingWithPriority(tasks, Priority.MEDIUM)
+                + ", Low "
+                + TaskStats.pendingWithPriority(tasks, Priority.LOW));
+        System.out.println("By category (done / total):");
+        for (TaskStats.CategoryStat stat : summary.byCategory()) {
+            System.out.println("  " + stat.category().label() + ": "
+                    + stat.done() + " / " + stat.total());
+        }
+        System.out.println("Upcoming deadlines (next "
+                + TaskStats.UPCOMING_DAYS + " days): "
+                + summary.upcoming().size());
+        if (summary.upcoming().isEmpty()) {
+            System.out.println("  Nothing due in the next "
+                    + TaskStats.UPCOMING_DAYS + " days.");
+        }
+        for (Task task : summary.upcoming()) {
+            System.out.println("  " + task.getDueDate() + "  #"
+                    + task.getId() + " " + task.getTitle()
+                    + " [" + task.getCategory().label()
+                    + " | " + task.getPriority().label() + " priority]"
+                    + (task.getDueDate().equals(today) ? " (due today)" : ""));
+        }
     }
 
     /**
