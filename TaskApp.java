@@ -1,4 +1,5 @@
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -8,7 +9,7 @@ import java.util.NoSuchElementException;
 import java.util.Scanner;
 
 /**
- * Console task manager (Week 6 project, Day 6).
+ * Console task manager (Week 6 project, Day 7 — complete).
  *
  * <p>Day 1: add a task, list tasks (all / pending / completed),
  * mark a task complete, reopen it, and see a small pending-vs-done
@@ -38,6 +39,14 @@ import java.util.Scanner;
  * The numbers are computed in {@link TaskStats}; this class only
  * prints them. Exit stays on option 15, so no number already
  * learned changes.</p>
+ *
+ * <p>Day 7 is the final polish: on the very first run, when no
+ * {@code tasks.csv} exists yet, the app starts from the ten sample
+ * tasks in {@link SampleData} (dates relative to today, so the
+ * overdue, due-today and summary views all have something to show)
+ * and saves them to {@code tasks.csv} straight away. Once that file
+ * exists it is the only source of truth — an empty file stays empty,
+ * so deleting every task never brings the samples back.</p>
  */
 public class TaskApp {
 
@@ -52,7 +61,7 @@ public class TaskApp {
 
     private void run() {
         System.out.println("===== Task Manager =====");
-        loadTasks(false);
+        loadInitialTasks();
         try (Scanner scanner = new Scanner(System.in)) {
             boolean running = true;
             while (running) {
@@ -673,6 +682,25 @@ public class TaskApp {
         } catch (IOException e) {
             System.out.println("Could not save tasks: " + e.getMessage());
         }
+    }
+
+    /**
+     * Startup load. With no tasks.csv yet (first run) the sample
+     * list is loaded and saved, so a new user sees every view
+     * working immediately; with a file present — even an empty
+     * one — the file alone decides what loads.
+     */
+    private void loadInitialTasks() {
+        if (Files.exists(DATA_FILE)) {
+            loadTasks(false);
+            return;
+        }
+        tasks.clear();
+        tasks.addAll(SampleData.create(LocalDate.now()));
+        nextId = tasks.stream().mapToInt(Task::getId).max().orElse(0) + 1;
+        System.out.println("No " + DATA_FILE + " yet, so " + tasks.size()
+                + " sample task(s) were loaded to get you started.");
+        saveTasks(false);
     }
 
     /**
