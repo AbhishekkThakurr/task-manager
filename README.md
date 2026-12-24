@@ -2,9 +2,9 @@
 
 A console-based Java app for keeping a daily to-do list — add tasks, see what is pending and what is done, and mark tasks complete as you finish them.
 
-**Status: Week 6 project, in progress (Day 6 of 7 done).**
+**Status: Week 6 project, complete (Day 7 of 7 done).**
 
-## Features (so far)
+## Features
 - Add a task with a title and an optional description; every task gets a stable numeric id and a creation timestamp
 - List all tasks, only the pending ones, or only the completed ones
 - Mark a task complete (the completion time is recorded) or reopen it if it was closed by mistake
@@ -24,6 +24,7 @@ A console-based Java app for keeping a daily to-do list — add tasks, see what 
 - Delete a task (menu option 14): shows the task and deletes only on an explicit `yes` — pressing Enter cancels; a deleted id is never reused
 - Stronger validation through `InputValidator`, shared by the prompts and the `Task` model: titles up to 120 characters and descriptions up to 500, blank or over-long input is re-asked at the prompt with the exact reason, task ids must be positive whole numbers (Enter cancels the pick), and due dates must be real calendar dates
 - The menu is grouped into Manage / View / File, with the original option numbers kept so nothing already learned changes
+- First run starts from a built-in sample list of 10 student tasks in `SampleData` (every category and priority, one overdue, two due today, two already done) with dates relative to today, saved straight to `tasks.csv`; once that file exists it alone decides what loads, so deleting every task never brings the samples back
 - Productivity summary (menu option 16, exit stays on 15): completion rate with a ten-block progress bar, tasks done today and this week (Monday to Sunday), due-today and overdue counts, pending tasks by priority, done/total per category, and upcoming deadlines due in the next 7 days (earliest first, higher priority first on a shared date); an empty list gets a friendly message instead of zeroes
 
 ## Build plan for the week
@@ -35,22 +36,23 @@ A console-based Java app for keeping a daily to-do list — add tasks, see what 
 | 4 | Save and load tasks from a CSV file ✅ |
 | 5 | Edit and delete tasks, stronger input validation, cleaner menu ✅ |
 | 6 | Productivity summary: completion rate, tasks done today / this week, upcoming deadlines ✅ |
-| 7 | Final polish, sample task list, complete README |
+| 7 | Final polish, sample task list, complete README ✅ |
 
 ## Concepts used
-Classes and objects, enums (`Priority` with a label and a sorting weight, `Category`, and `TaskSort` — each parsed from `1`/`low`-style input), `ArrayList`, switch expressions, `Scanner` input with end-of-input handling, `LocalDate` / `LocalDateTime` with `DateTimeFormatter` for display, `Comparator` chains with `nullsLast` and tie-breakers for the overdue and sorted views, case-insensitive keyword matching on the `Task` itself, streams for the pending/done/overdue and per-category counts, file I/O with `Files`/`Path` and a hand-written CSV reader/writer (quoted fields, doubled quotes, malformed-line skipping, a `record` for the load result), validation shared between the prompts and the model through `InputValidator` (positive id, non-blank title, title/description length limits, strict date and yes/no parsing), an atomic `Task.update` that validates every edited field before applying any of them, and `TaskStats` — pure calculations over the task list and a given date (completion rate, done today / this Monday-to-Sunday week, upcoming deadlines in the next 7 days) returning a `record` summary, so the numbers can be checked without running the menu.
+Classes and objects, enums (`Priority` with a label and a sorting weight, `Category`, and `TaskSort` — each parsed from `1`/`low`-style input), `ArrayList`, switch expressions, `Scanner` input with end-of-input handling, `LocalDate` / `LocalDateTime` with `DateTimeFormatter` for display, `Comparator` chains with `nullsLast` and tie-breakers for the overdue and sorted views, case-insensitive keyword matching on the `Task` itself, streams for the pending/done/overdue and per-category counts, file I/O with `Files`/`Path` and a hand-written CSV reader/writer (quoted fields, doubled quotes, malformed-line skipping, a `record` for the load result), validation shared between the prompts and the model through `InputValidator` (positive id, non-blank title, title/description length limits, strict date and yes/no parsing), an atomic `Task.update` that validates every edited field before applying any of them, and `TaskStats` — pure calculations over the task list and a given date (completion rate, done today / this Monday-to-Sunday week, upcoming deadlines in the next 7 days) returning a `record` summary, so the numbers can be checked without running the menu. Day 7 adds `SampleData`: ten sample tasks built relative to a passed-in `today` (overdue, due-today, upcoming, no-due-date and completed cases all covered), loaded by `TaskApp` only when `tasks.csv` does not exist yet and saved immediately, so first run shows every view working while later runs trust the file alone.
 
 ## How to run
 ```bash
-javac InputValidator.java Task.java Priority.java Category.java TaskSort.java TaskCsv.java TaskStats.java TaskApp.java
+javac InputValidator.java Task.java Priority.java Category.java TaskSort.java TaskCsv.java TaskStats.java SampleData.java TaskApp.java
 java TaskApp
 ```
 
 ## Example session
 ```text
 ===== Task Manager =====
+No tasks.csv yet, so 10 sample task(s) were loaded to get you started.
 
-Tasks: 0 total | 0 pending | 0 done | 0 overdue
+Tasks: 10 total | 8 pending | 2 done | 1 overdue
 -- Manage --
 1. Add a task
 5. Mark a task complete
@@ -70,11 +72,24 @@ Tasks: 0 total | 0 pending | 0 done | 0 overdue
 11. Save tasks to tasks.csv
 12. Load tasks from tasks.csv
 15. Exit
-Choose an option: 1
-Task title: Revise Cyber Security notes
-Description (press Enter to skip): Sessions 1-45, focus on cryptography
-Category - 1 General, 2 Study, 3 Work, 4 Personal, 5 Health (press Enter for General): study
-Priority - 1 Low, 2 Medium, 3 High (press Enter for Medium): 3
-Due date yyyy-MM-dd (press Enter for none): 2026-12-21
-Added task #1: Revise Cyber Security notes [Study]
+Choose an option: 16
+
+-- Productivity summary --
+Completion: [##--------] 20.0% (2 of 10 done, 8 pending)
+Done today: 1 | Done this week (2026-12-21 to 2026-12-27): 2
+Due today: 2 | Overdue: 1
+Pending by priority: High 3, Medium 3, Low 2
+By category (done / total):
+  General: 1 / 1
+  Study: 0 / 4
+  Work: 0 / 1
+  Personal: 0 / 2
+  Health: 1 / 2
+Upcoming deadlines (next 7 days): 6
+  2026-12-24  #1 Revise Java collections notes [Study | High priority] (due today)
+  2026-12-24  #4 Morning walk for 20 minutes [Health | Low priority] (due today)
+  2026-12-25  #3 Push weekly project update [Work | Medium priority]
+  2026-12-26  #2 Finish DBMS assignment [Study | High priority]
+  2026-12-27  #6 Call home [Personal | Medium priority]
+  2026-12-29  #7 Read "Clean Code", chapter 1 [Study | Medium priority]
 ```
